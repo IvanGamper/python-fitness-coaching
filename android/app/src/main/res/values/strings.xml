@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Python Fitness Coaching</string>
+    <string name="brand">Python Fitness</string>
+    <string name="login_heading">Dein Trainingsplan</string>
+    <string name="login_intro">Melde dich an, um deinen Plan und die Übungsvideos zu öffnen.</string>
+    <string name="email">E-Mail-Adresse</string>
+    <string name="password">Passwort</string>
+    <string name="login">Anmelden</string>
+    <string name="demo">Mit Demokonto testen</string>
+    <string name="sign_out">Abmelden</string>
+    <string name="play">Abspielen</string>
+</resources>
