@@ -163,7 +163,7 @@ public final class MainActivity extends Activity {
                     default -> "Der Trainingsplan konnte nicht geladen werden.";
                 });
             } catch (IOException error) {
-                showLoginError("Das Backend ist nicht erreichbar. Prüfe die lokale Verbindung.");
+                showLoginError("Das Backend isst nicht erreichbar. Prüfe die lokale Verbindung.");
             } catch (JSONException error) {
                 showLoginError("Die Antwort vom Backend war unvollständig.");
             }
