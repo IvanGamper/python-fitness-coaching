@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class CoachingApi {
-    private static final String BASE_URL = "http://127.0.0.1:8002";
+    private static final String BASE_URL = BuildConfig.COACH_API_URL;
     private static final String LOGIN_PATH = "/api/v1/auth/login";
     private static final String PLAN_PATH = "/api/v1/training-plan";
 
@@ -100,7 +100,7 @@ final class CoachingApi {
                 while ((count = input.read(buffer)) != -1) {
                     bytes.write(buffer, 0, count);
                 }
-                return new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+                return new JSONObject(bytes.toString(StandardCharsets.UTF_8.name()));
             }
         } finally {
             connection.disconnect();

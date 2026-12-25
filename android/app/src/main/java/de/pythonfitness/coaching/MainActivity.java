@@ -1,6 +1,7 @@
 package de.pythonfitness.coaching;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -92,6 +93,8 @@ public final class MainActivity extends Activity {
             signIn();
         });
         findViewById(R.id.sign_out).setOnClickListener(view -> signOut());
+        findViewById(R.id.open_technik_check).setOnClickListener(view ->
+                startActivity(new Intent(this, TechnikCheckActivity.class)));
         videoAction.setOnClickListener(view -> togglePlayback());
         video.setOnPreparedListener(player -> {
             videoCompleted = false;

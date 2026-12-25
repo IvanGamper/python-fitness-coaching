@@ -10,4 +10,7 @@
     <string name="demo">Mit Demokonto testen</string>
     <string name="sign_out">Abmelden</string>
     <string name="play">Abspielen</string>
+    <string name="open_technik_check">Technik-Check öffnen</string>
+    <string name="back_to_plan">Zurück zum Trainingsplan</string>
+    <string name="retry_technik_check">Technik-Check konnte nicht geladen werden. Erneut versuchen</string>
 </resources>
