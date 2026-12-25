@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -74,6 +74,70 @@ DEMO_PLAN = TrainingPlan(
 )
 
 
+OWNER_PLAN = TrainingPlan(
+    name="Kraft & Mobility",
+    days=[
+        Day(
+            name="Einheit 1 · Mobility",
+            exercises=[
+                Exercise(
+                    name="Brustwirbelsäulen-Rotation",
+                    sets=2,
+                    reps="8 je Seite",
+                    instructions="Öffne den Oberkörper im Vierfüßlerstand langsam zur Seite.",
+                ),
+                Exercise(
+                    name="Schulterflexion an der Wand",
+                    sets=2,
+                    reps="8",
+                    instructions="Führe die Arme kontrolliert an der Wand nach oben.",
+                ),
+            ],
+        ),
+        Day(
+            name="Einheit 2 · Handstand",
+            exercises=[
+                Exercise(
+                    name="Handgelenke im Vierfüßlerstand",
+                    sets=2,
+                    reps="10",
+                    instructions="Verlagere dein Gewicht langsam vor und zurück.",
+                ),
+                Exercise(
+                    name="Handstand an der Wand",
+                    sets=3,
+                    reps="15–25 Sek.",
+                    instructions="Setz die Hände stabil auf und schieb die Schultern nach oben.",
+                ),
+            ],
+        ),
+        Day(
+            name="Einheit 3 · Zugtraining",
+            exercises=[
+                Exercise(
+                    name="Latzug am Kabel",
+                    sets=3,
+                    reps="8–12",
+                    instructions="Zieh die Ellenbogen kontrolliert Richtung Rumpf.",
+                ),
+                Exercise(
+                    name="Aufrechtes Kabelrudern",
+                    sets=3,
+                    reps="10–12",
+                    instructions="Führe das Kabel kontrolliert vor dem Körper hoch.",
+                ),
+                Exercise(
+                    name="Bizepscurls",
+                    sets=2,
+                    reps="10–15",
+                    instructions="Halte den Oberkörper ruhig und senk das Gewicht langsam ab.",
+                ),
+            ],
+        ),
+    ],
+)
+
+
 @contextmanager
 def database():
     connection = sqlite3.connect(DATABASE)
@@ -94,7 +158,41 @@ def token_hash(token: str) -> bytes:
     return hashlib.sha256(token.encode("utf-8")).digest()
 
 
+def create_account_if_missing(
+    connection: sqlite3.Connection, email: str, password: str, plan: TrainingPlan,
+) -> None:
+    user = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+    if user is None:
+        salt = secrets.token_bytes(16)
+        connection.execute(
+            """
+            INSERT INTO users (email, password_salt, password_hash) VALUES (?, ?, ?)
+            ON CONFLICT(email) DO NOTHING
+            """,
+            (email, salt, password_hash(password, salt)),
+        )
+    connection.execute(
+        """
+        INSERT INTO training_plans (user_id, plan_json)
+        SELECT id, ? FROM users WHERE email = ?
+        ON CONFLICT(user_id) DO NOTHING
+        """,
+        (plan.model_dump_json(), email),
+    )
+
+
 def initialize_database() -> None:
+    owner_email = os.environ.get("PF_COACH_OWNER_EMAIL", "").strip().lower()
+    owner_password = os.environ.get("PF_COACH_OWNER_PASSWORD", "")
+    owner = None
+    if owner_email or owner_password:
+        if not owner_email or not owner_password.strip() or owner_email == DEMO_EMAIL:
+            raise RuntimeError("Das eigene Konto braucht eine separate E-Mail-Adresse und ein Passwort.")
+        try:
+            owner = LoginRequest(email=owner_email, password=owner_password)
+        except ValidationError:
+            raise RuntimeError("Die Zugangsdaten des eigenen Kontos sind zu lang.") from None
+
     DATABASE.parent.mkdir(parents=True, exist_ok=True)
     with database() as connection:
         connection.executescript(
@@ -116,24 +214,9 @@ def initialize_database() -> None:
             );
             """
         )
-        user = connection.execute("SELECT id FROM users WHERE email = ?", (DEMO_EMAIL,)).fetchone()
-        if user is None:
-            salt = secrets.token_bytes(16)
-            connection.execute(
-                """
-                INSERT INTO users (email, password_salt, password_hash) VALUES (?, ?, ?)
-                ON CONFLICT(email) DO NOTHING
-                """,
-                (DEMO_EMAIL, salt, password_hash(DEMO_PASSWORD, salt)),
-            )
-        connection.execute(
-            """
-            INSERT INTO training_plans (user_id, plan_json)
-            SELECT id, ? FROM users WHERE email = ?
-            ON CONFLICT(user_id) DO NOTHING
-            """,
-            (DEMO_PLAN.model_dump_json(), DEMO_EMAIL),
-        )
+        create_account_if_missing(connection, DEMO_EMAIL, DEMO_PASSWORD, DEMO_PLAN)
+        if owner is not None:
+            create_account_if_missing(connection, owner.email, owner.password, OWNER_PLAN)
 
 
 @asynccontextmanager
