@@ -13,4 +13,31 @@
     <string name="open_technik_check">Technik-Check öffnen</string>
     <string name="back_to_plan">Zurück zum Trainingsplan</string>
     <string name="retry_technik_check">Technik-Check konnte nicht geladen werden. Erneut versuchen</string>
+    <string name="login_loading">Dein Trainingsplan wird geladen …</string>
+    <string name="login_missing_credentials">Gib deine E-Mail-Adresse und dein Passwort ein.</string>
+    <string name="login_bad_credentials">Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.</string>
+    <string name="login_plan_missing">Für dieses Konto ist noch kein Trainingsplan hinterlegt.</string>
+    <string name="login_too_many_attempts">Zu viele Versuche. Warte kurz und probiere es erneut.</string>
+    <string name="login_plan_unavailable">Der Trainingsplan konnte nicht geladen werden.</string>
+    <string name="login_connection_error">Der Server ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="login_invalid_response">Die Antwort vom Server war unvollständig.</string>
+    <string name="plan_no_training_days">Dieser Plan enthält noch keine Trainingstage.</string>
+    <string name="training_plan_summary">%1$s · %2$s</string>
+    <string name="training_day_plus">+</string>
+    <string name="training_day_minus">−</string>
+    <string name="training_day_expanded">ausgeklappt</string>
+    <string name="training_day_collapsed">eingeklappt</string>
+    <string name="training_day_accessibility">%1$s, %2$s, %3$s</string>
+    <string name="training_exercise_dose">%1$d Sätze · %2$s</string>
+    <string name="training_exercise_video">Übungsvideo abspielen</string>
+    <string name="training_exercise_video_accessibility">Übungsvideo abspielen: %1$s</string>
+    <string name="training_video_unavailable">Für diese Übung steht gerade kein Video zur Verfügung.</string>
+    <plurals name="training_day_count">
+        <item quantity="one">%d Einheit</item>
+        <item quantity="other">%d Einheiten</item>
+    </plurals>
+    <plurals name="training_exercise_count">
+        <item quantity="one">%d Übung</item>
+        <item quantity="other">%d Übungen</item>
+    </plurals>
 </resources>

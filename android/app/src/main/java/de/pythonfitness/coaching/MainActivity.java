@@ -1,6 +1,5 @@
 package de.pythonfitness.coaching;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Insets;
 import android.graphics.Rect;
@@ -19,19 +18,22 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.VideoView;
 
-import org.json.JSONException;
+import androidx.activity.ComponentActivity;
+import androidx.lifecycle.ViewModelProvider;
 
-import java.io.IOException;
-import java.util.Collections;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends ComponentActivity {
+    private static final String EXPANDED_DAYS = "expandedDays";
+    private static final String PLAN_VISIBLE = "planVisible";
     private static final String DEMO_EMAIL = "demo@pythonfitness.test";
     private static final String DEMO_PASSWORD = "TrainingDemo2026!";
 
-    private final CoachingApi api = new CoachingApi();
-    private final ExecutorService network = Executors.newSingleThreadExecutor();
+    private final Set<Integer> expandedDays = new HashSet<>();
+
+    private CoachingViewModel viewModel;
 
     private ScrollView scroll;
     private View loginPanel;
@@ -44,6 +46,7 @@ public final class MainActivity extends Activity {
 
     private View planPanel;
     private TextView planTitle;
+    private TextView planSummary;
     private TextView planStatus;
     private LinearLayout planDays;
 
@@ -53,16 +56,16 @@ public final class MainActivity extends Activity {
     private VideoView video;
     private Button videoAction;
 
-    private Session session;
+    private boolean restorePlanScroll;
     private boolean resumed;
     private boolean videoCompleted;
-
-    private record Session(String token, CoachingApi.Plan plan) {}
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        viewModel = new ViewModelProvider(this).get(CoachingViewModel.class);
+        expandedDays.add(0);
 
         scroll = findViewById(R.id.coach_scroll);
         loginPanel = findViewById(R.id.login_panel);
@@ -76,6 +79,7 @@ public final class MainActivity extends Activity {
 
         planPanel = findViewById(R.id.plan_panel);
         planTitle = findViewById(R.id.plan_title);
+        planSummary = findViewById(R.id.plan_summary);
         planStatus = findViewById(R.id.plan_status);
         planDays = findViewById(R.id.plan_days);
 
@@ -92,7 +96,7 @@ public final class MainActivity extends Activity {
             password.setText(DEMO_PASSWORD);
             signIn();
         });
-        findViewById(R.id.sign_out).setOnClickListener(view -> signOut());
+        findViewById(R.id.sign_out).setOnClickListener(view -> viewModel.signOut());
         findViewById(R.id.open_technik_check).setOnClickListener(view ->
                 startActivity(new Intent(this, TechnikCheckActivity.class)));
         videoAction.setOnClickListener(view -> togglePlayback());
@@ -112,10 +116,16 @@ public final class MainActivity extends Activity {
             return true;
         });
 
-        if (getLastNonConfigurationInstance() instanceof Session restoredSession) {
-            session = restoredSession;
-            showPlan(session.plan());
+        if (savedInstanceState != null) {
+            ArrayList<Integer> savedDays = savedInstanceState.getIntegerArrayList(EXPANDED_DAYS);
+            if (savedDays != null) {
+                expandedDays.clear();
+                expandedDays.addAll(savedDays);
+            }
+            restorePlanScroll = savedInstanceState.getBoolean(PLAN_VISIBLE);
         }
+
+        viewModel.screenState().observe(this, this::renderScreen);
     }
 
     private void applyWindowInsets() {
@@ -132,54 +142,32 @@ public final class MainActivity extends Activity {
     }
 
     private void signIn() {
-        String enteredEmail = email.getText().toString().trim();
-        String enteredPassword = password.getText().toString();
-        if (enteredEmail.isEmpty() || enteredPassword.isEmpty()) {
-            loginStatus.setText("Gib deine E-Mail-Adresse und dein Passwort ein.");
-            return;
-        }
-
         InputMethodManager keyboard = getSystemService(InputMethodManager.class);
         keyboard.hideSoftInputFromWindow(password.getWindowToken(), 0);
-        setLoading(true);
-        loginStatus.setText("Trainingsplan wird geladen …");
-
-        network.execute(() -> {
-            try {
-                String token = api.login(enteredEmail, enteredPassword);
-                CoachingApi.Plan plan = api.loadPlan(token);
-                runOnUiThread(() -> {
-                    if (isDestroyed()) {
-                        return;
-                    }
-                    session = new Session(token, plan);
-                    setLoading(false);
-                    loginStatus.setText("");
-                    password.setText("");
-                    showPlan(plan);
-                });
-            } catch (CoachingApi.HttpError error) {
-                showLoginError(switch (error.status) {
-                    case 401, 403 -> "Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.";
-                    case 404 -> "Für dieses Konto ist noch kein Trainingsplan hinterlegt.";
-                    case 429 -> "Zu viele Versuche. Warte kurz und probiere es erneut.";
-                    default -> "Der Trainingsplan konnte nicht geladen werden.";
-                });
-            } catch (IOException error) {
-                showLoginError("Das Backend isst nicht erreichbar. Prüfe die lokale Verbindung.");
-            } catch (JSONException error) {
-                showLoginError("Die Antwort vom Backend war unvollständig.");
-            }
-        });
+        viewModel.signIn(email.getText().toString().trim(), password.getText().toString());
     }
 
-    private void showLoginError(String message) {
-        runOnUiThread(() -> {
-            if (!isDestroyed()) {
-                setLoading(false);
-                loginStatus.setText(message);
+    private void renderScreen(CoachingViewModel.ScreenState state) {
+        if (state instanceof CoachingViewModel.PlanReady ready) {
+            setLoading(false);
+            setLoginStatus(0);
+            password.setText("");
+            showPlan(ready.plan());
+        } else if (state instanceof CoachingViewModel.Loading) {
+            setLoading(true);
+            setLoginStatus(R.string.login_loading);
+        } else if (state instanceof CoachingViewModel.Login login) {
+            if (planPanel.getVisibility() == View.VISIBLE || restorePlanScroll) {
+                returnToLogin();
             }
-        });
+            setLoading(false);
+            setLoginStatus(login.message());
+        }
+    }
+
+    private void setLoginStatus(int message) {
+        loginStatus.setText(message == 0 ? "" : getString(message));
+        loginStatus.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
     }
 
     private void setLoading(boolean loading) {
@@ -194,44 +182,95 @@ public final class MainActivity extends Activity {
         loginPanel.setVisibility(View.GONE);
         planPanel.setVisibility(View.VISIBLE);
         planTitle.setText(plan.name());
-        planStatus.setText(plan.days().isEmpty() ? "Dieser Plan enthält noch keine Trainingstage." : "");
+        setPlanStatus(plan.days().isEmpty() ? R.string.plan_no_training_days : 0);
 
         planDays.removeAllViews();
-        for (CoachingApi.Day day : plan.days()) {
-            TextView dayTitle = text(day.name(), 19, R.color.ink, true);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                dayTitle.setAccessibilityHeading(true);
-            }
-            addRow(planDays, dayTitle, 8, 8);
-            for (CoachingApi.Exercise exercise : day.exercises()) {
-                addExercise(exercise);
-            }
+        int totalExercises = 0;
+        for (int dayIndex = 0; dayIndex < plan.days().size(); dayIndex++) {
+            CoachingApi.Day day = plan.days().get(dayIndex);
+            addTrainingDay(day, dayIndex);
+            totalExercises += day.exercises().size();
         }
 
-        scroll.post(() -> scroll.scrollTo(0, 0));
+        int dayCount = plan.days().size();
+        String dayLabel = getResources().getQuantityString(R.plurals.training_day_count, dayCount, dayCount);
+        planSummary.setText(getString(R.string.training_plan_summary, dayLabel, exerciseCount(totalExercises)));
+
+        if (!restorePlanScroll) {
+            scroll.post(() -> scroll.scrollTo(0, 0));
+        }
+        restorePlanScroll = false;
     }
 
-    private void addExercise(CoachingApi.Exercise exercise) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundResource(R.drawable.coach_card);
-        int padding = dp(15);
-        card.setPadding(padding, padding, padding, padding);
+    private void setPlanStatus(int message) {
+        planStatus.setText(message == 0 ? "" : getString(message));
+        planStatus.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+    }
 
-        addRow(card, text(exercise.name(), 18, R.color.ink, true), 0, 0);
-        addRow(card, text(exercise.sets() + " Sätze · " + exercise.reps(),
+    private String exerciseCount(int count) {
+        return getResources().getQuantityString(R.plurals.training_exercise_count, count, count);
+    }
+
+    private void addTrainingDay(CoachingApi.Day day, int dayIndex) {
+        View card = getLayoutInflater().inflate(R.layout.item_training_day, planDays, false);
+        card.setSaveFromParentEnabled(false);
+        Button toggle = card.findViewById(R.id.training_day_toggle);
+        TextView indicator = card.findViewById(R.id.training_day_indicator);
+        TextView summary = card.findViewById(R.id.training_day_summary);
+        LinearLayout exercises = card.findViewById(R.id.training_day_exercises);
+
+        toggle.setText(day.name());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            toggle.setAccessibilityHeading(true);
+        }
+        String count = exerciseCount(day.exercises().size());
+        summary.setText(count);
+
+        for (CoachingApi.Exercise exercise : day.exercises()) {
+            addExercise(exercises, exercise);
+        }
+
+        updateTrainingDay(toggle, indicator, exercises, count, expandedDays.contains(dayIndex));
+        toggle.setOnClickListener(view -> {
+            boolean expanded = expandedDays.add(dayIndex);
+            if (!expanded) {
+                expandedDays.remove(dayIndex);
+            }
+            updateTrainingDay(toggle, indicator, exercises, count, expanded);
+        });
+
+        addRow(planDays, card, 0, 10);
+    }
+
+    private void updateTrainingDay(Button toggle, TextView indicator, View exercises,
+                                   String exerciseCount, boolean expanded) {
+        exercises.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        indicator.setText(expanded ? R.string.training_day_minus : R.string.training_day_plus);
+        toggle.setContentDescription(getString(R.string.training_day_accessibility, toggle.getText(),
+                exerciseCount, getString(expanded ? R.string.training_day_expanded : R.string.training_day_collapsed)));
+    }
+
+    private void addExercise(LinearLayout parent, CoachingApi.Exercise exercise) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setBackgroundResource(R.drawable.coach_field);
+        int padding = dp(12);
+        row.setPadding(padding, padding, padding, padding);
+
+        addRow(row, text(exercise.name(), 17, R.color.ink, true), 0, 0);
+        addRow(row, text(getString(R.string.training_exercise_dose, exercise.sets(), exercise.reps()),
                 14, R.color.accent, true), 4, 0);
         if (!exercise.instructions().isEmpty()) {
-            addRow(card, text(exercise.instructions(), 14, R.color.muted, false), 7, 0);
+            addRow(row, text(exercise.instructions(), 14, R.color.muted, false), 6, 0);
         }
         if (exercise.videoPath() != null) {
             Button openVideo = new Button(this, null, 0, R.style.CoachPrimaryButton);
-            openVideo.setText("Übungsvideo abspielen");
-            openVideo.setContentDescription("Übungsvideo abspielen: " + exercise.name());
+            openVideo.setText(R.string.training_exercise_video);
+            openVideo.setContentDescription(getString(R.string.training_exercise_video_accessibility, exercise.name()));
             openVideo.setOnClickListener(view -> playExerciseVideo(exercise));
-            addRow(card, openVideo, 9, 0);
+            addRow(row, openVideo, 9, 0);
         }
-        addRow(planDays, card, 0, 10);
+        addRow(parent, row, parent.getChildCount() == 0 ? 0 : 8, 0);
     }
 
     private TextView text(String value, int sizeSp, int color, boolean emphasis) {
@@ -257,27 +296,20 @@ public final class MainActivity extends Activity {
     }
 
     private void playExerciseVideo(CoachingApi.Exercise exercise) {
-        if (session == null) {
+        CoachingViewModel.VideoSource source = viewModel.videoSource(exercise);
+        if (source == null) {
+            setPlanStatus(R.string.training_video_unavailable);
             return;
         }
 
-        String url;
-        try {
-            url = api.videoUrl(exercise.videoPath());
-        } catch (IllegalArgumentException error) {
-            planStatus.setText("Für diese Übung steht gerade kein Video zur Verfügung.");
-            return;
-        }
-
-        planStatus.setText("");
+        setPlanStatus(0);
         video.stopPlayback();
         videoCompleted = false;
         videoPanel.setVisibility(View.VISIBLE);
         videoTitle.setText(exercise.name());
         videoStatus.setText("Video wird geladen …");
         videoAction.setVisibility(View.GONE);
-        video.setVideoURI(Uri.parse(url), Collections.singletonMap(
-                "Authorization", "Bearer " + session.token()));
+        video.setVideoURI(Uri.parse(source.url()), source.headers());
         videoPanel.post(() -> {
             Rect bounds = new Rect();
             videoPanel.getDrawingRect(bounds);
@@ -309,20 +341,24 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void signOut() {
-        session = null;
+    private void returnToLogin() {
         video.stopPlayback();
+        videoAction.setVisibility(View.GONE);
         videoPanel.setVisibility(View.GONE);
         planPanel.setVisibility(View.GONE);
         planDays.removeAllViews();
+        expandedDays.clear();
+        expandedDays.add(0);
+        restorePlanScroll = false;
         loginPanel.setVisibility(View.VISIBLE);
-        loginStatus.setText("");
         scroll.post(() -> scroll.scrollTo(0, 0));
     }
 
     @Override
-    public Object onRetainNonConfigurationInstance() {
-        return session;
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putIntegerArrayList(EXPANDED_DAYS, new ArrayList<>(expandedDays));
+        outState.putBoolean(PLAN_VISIBLE, planPanel.getVisibility() == View.VISIBLE);
     }
 
     @Override
@@ -343,7 +379,6 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         video.stopPlayback();
-        network.shutdownNow();
         super.onDestroy();
     }
 }

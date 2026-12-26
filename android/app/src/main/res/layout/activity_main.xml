@@ -127,9 +127,10 @@
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:fontFamily="sans-serif-medium"
+                    android:accessibilityHeading="true"
+                    android:fontFamily="sans-serif-black"
                     android:textColor="@color/ink"
-                    android:textSize="26sp" />
+                    android:textSize="31sp" />
 
                 <Button
                     android:id="@+id/sign_out"
@@ -139,12 +140,20 @@
                     android:text="@string/sign_out" />
             </LinearLayout>
 
-            <Button
-                android:id="@+id/open_technik_check"
-                style="@style/CoachSecondaryButton"
+            <TextView
+                android:id="@+id/plan_summary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/muted"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/open_technik_check"
+                style="@style/CoachPrimaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
                 android:text="@string/open_technik_check" />
 
             <TextView
@@ -210,7 +219,7 @@
                 android:id="@+id/plan_days"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="14dp"
                 android:orientation="vertical" />
         </LinearLayout>
     </LinearLayout>
