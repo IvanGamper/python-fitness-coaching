@@ -70,7 +70,8 @@ final class CoachingApi {
         HttpURLConnection connection = (HttpURLConnection) new URL(BASE_URL + path).openConnection();
         try {
             connection.setConnectTimeout(5000);
-            connection.setReadTimeout(7000);
+            boolean onlineLogin = LOGIN_PATH.equals(path) && BASE_URL.startsWith("https://");
+            connection.setReadTimeout(onlineLogin ? 75_000 : 7_000);
             connection.setInstanceFollowRedirects(false);
             connection.setRequestProperty("Accept", "application/json");
             if (token != null) {
