@@ -35,7 +35,10 @@ final class CoachingApi {
     }
 
     Plan loadPlan(String token) throws IOException, JSONException {
-        JSONObject result = request(PLAN_PATH, token, null);
+        return parsePlan(request(PLAN_PATH, token, null));
+    }
+
+    static Plan parsePlan(JSONObject result) throws JSONException {
         JSONArray planDays = result.getJSONArray("days");
         List<Day> days = new ArrayList<>();
 

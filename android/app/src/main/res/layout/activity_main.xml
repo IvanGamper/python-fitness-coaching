@@ -149,6 +149,20 @@
                 android:textSize="15sp" />
 
             <Button
+                android:id="@+id/edit_plan_copy"
+                style="@style/CoachSecondaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/copy_edit" />
+
+            <Button
+                android:id="@+id/toggle_plan_copy"
+                style="@style/CoachSecondaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+
+            <Button
                 android:id="@+id/open_technik_check"
                 style="@style/CoachPrimaryButton"
                 android:layout_width="match_parent"

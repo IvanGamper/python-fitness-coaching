@@ -40,4 +40,17 @@
         <item quantity="one">%d Übung</item>
         <item quantity="other">%d Übungen</item>
     </plurals>
+    <string name="copy_edit">Eigene Plankopie bearbeiten</string>
+    <string name="copy_show">Eigene Kopie anzeigen</string>
+    <string name="copy_show_assigned">Zugewiesenen Plan anzeigen</string>
+    <string name="copy_label">Eigene Kopie</string>
+    <string name="copy_save">Speichern</string>
+    <string name="copy_saved">Eigene Kopie gespeichert.</string>
+    <string name="copy_save_failed">Die eigene Kopie konnte nicht gespeichert werden.</string>
+    <string name="copy_load_failed">Die eigene Kopie konnte nicht geöffnet werden.</string>
+    <string name="copy_plan_name">Planname</string>
+    <string name="copy_sets">Sätze</string>
+    <string name="copy_reps">Wiederholungen oder Haltezeit</string>
+    <string name="copy_required">Bitte einen Wert eingeben.</string>
+    <string name="copy_positive_sets">Bitte mindestens einen Satz eingeben.</string>
 </resources>

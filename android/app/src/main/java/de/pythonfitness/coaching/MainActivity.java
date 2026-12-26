@@ -1,5 +1,6 @@
 package de.pythonfitness.coaching;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Insets;
 import android.graphics.Rect;
@@ -7,6 +8,8 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
@@ -47,6 +50,10 @@ public final class MainActivity extends ComponentActivity {
     private View planPanel;
     private TextView planTitle;
     private TextView planSummary;
+    private Button editPlanCopy;
+    private Button togglePlanCopy;
+    private AlertDialog copyEditor;
+    private CoachingApi.Plan displayedPlan;
     private TextView planStatus;
     private LinearLayout planDays;
 
@@ -80,6 +87,14 @@ public final class MainActivity extends ComponentActivity {
         planPanel = findViewById(R.id.plan_panel);
         planTitle = findViewById(R.id.plan_title);
         planSummary = findViewById(R.id.plan_summary);
+        editPlanCopy = findViewById(R.id.edit_plan_copy);
+        togglePlanCopy = findViewById(R.id.toggle_plan_copy);
+        editPlanCopy.setOnClickListener(view -> editCopy());
+        togglePlanCopy.setOnClickListener(view -> {
+            if (viewModel.screenState().getValue() instanceof CoachingViewModel.PlanReady ready) {
+                viewModel.showCopy(!ready.showingCopy());
+            }
+        });
         planStatus = findViewById(R.id.plan_status);
         planDays = findViewById(R.id.plan_days);
 
@@ -152,7 +167,31 @@ public final class MainActivity extends ComponentActivity {
             setLoading(false);
             setLoginStatus(0);
             password.setText("");
-            showPlan(ready.plan());
+            if (displayedPlan != ready.plan()) {
+                displayedPlan = ready.plan();
+                showPlan(displayedPlan);
+                if (ready.showingCopy()) {
+                    planSummary.append(" · " + getString(R.string.copy_label));
+                }
+            }
+            editPlanCopy.setEnabled(!ready.saving());
+            togglePlanCopy.setEnabled(!ready.saving());
+            togglePlanCopy.setVisibility(ready.draft() == null ? View.GONE : View.VISIBLE);
+            togglePlanCopy.setText(ready.showingCopy() ? R.string.copy_show_assigned : R.string.copy_show);
+            if (ready.message() != 0) {
+                setPlanStatus(ready.message());
+            }
+            if (copyEditor != null) {
+                if (ready.message() == R.string.copy_saved) {
+                    copyEditor.dismiss();
+                } else {
+                    Button save = copyEditor.getButton(AlertDialog.BUTTON_POSITIVE);
+                    save.setEnabled(!ready.saving());
+                    if (ready.message() == R.string.copy_save_failed) {
+                        save.setError(getString(ready.message()));
+                    }
+                }
+            }
         } else if (state instanceof CoachingViewModel.Loading) {
             setLoading(true);
             setLoginStatus(R.string.login_loading);
@@ -164,6 +203,106 @@ public final class MainActivity extends ComponentActivity {
             setLoginStatus(login.message());
         }
     }
+
+    private void editCopy() {
+        if (!(viewModel.screenState().getValue() instanceof CoachingViewModel.PlanReady ready)
+                || ready.saving()) {
+            return;
+        }
+
+        CoachingApi.Plan source = ready.draft() == null ? ready.assigned() : ready.draft();
+        ScrollView editorScroll = new ScrollView(this);
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(12), dp(20), dp(12));
+        editorScroll.addView(form);
+        EditText name = editorField(form, getString(R.string.copy_plan_name), source.name(),
+                InputType.TYPE_CLASS_TEXT, 120);
+
+        ArrayList<ExerciseFields> fields = new ArrayList<>();
+        for (CoachingApi.Day day : source.days()) {
+            addRow(form, text(day.name(), 18, R.color.accent, true), 16, 4);
+            for (CoachingApi.Exercise exercise : day.exercises()) {
+                addRow(form, text(exercise.name(), 16, R.color.ink, true), 8, 0);
+                EditText sets = editorField(form, getString(R.string.copy_sets),
+                        String.valueOf(exercise.sets()), InputType.TYPE_CLASS_NUMBER, 3);
+                EditText reps = editorField(form, getString(R.string.copy_reps), exercise.reps(),
+                        InputType.TYPE_CLASS_TEXT, 80);
+                fields.add(new ExerciseFields(sets, reps));
+            }
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.copy_edit)
+                .setView(editorScroll)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.copy_save, null)
+                .create();
+        dialog.show();
+        copyEditor = dialog;
+        dialog.setOnDismissListener(ignored -> copyEditor = null);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            CoachingApi.Plan copy = readEditor(source, name, fields);
+            if (copy != null) {
+                viewModel.saveCopy(copy);
+            }
+        });
+    }
+
+    private EditText editorField(LinearLayout form, String label, String value, int type, int maxLength) {
+        TextView caption = text(label, 14, R.color.muted, false);
+        EditText field = new EditText(this);
+        field.setId(View.generateViewId());
+        caption.setLabelFor(field.getId());
+        field.setSingleLine(true);
+        field.setInputType(type);
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(maxLength)});
+        field.setText(value);
+        addRow(form, caption, 6, 0);
+        addRow(form, field, 0, 0);
+        return field;
+    }
+
+    private CoachingApi.Plan readEditor(CoachingApi.Plan source, EditText name,
+                                       ArrayList<ExerciseFields> fields) {
+        String title = name.getText().toString().trim();
+        if (title.isEmpty()) {
+            name.setError(getString(R.string.copy_required));
+            name.requestFocus();
+            return null;
+        }
+        ArrayList<CoachingApi.Day> days = new ArrayList<>();
+        int index = 0;
+        for (CoachingApi.Day day : source.days()) {
+            ArrayList<CoachingApi.Exercise> exercises = new ArrayList<>();
+            for (CoachingApi.Exercise exercise : day.exercises()) {
+                ExerciseFields input = fields.get(index++);
+                int sets;
+                try {
+                    sets = Integer.parseInt(input.sets().getText().toString().trim());
+                } catch (NumberFormatException error) {
+                    sets = 0;
+                }
+                if (sets < 1) {
+                    input.sets().setError(getString(R.string.copy_positive_sets));
+                    input.sets().requestFocus();
+                    return null;
+                }
+                String reps = input.reps().getText().toString().trim();
+                if (reps.isEmpty()) {
+                    input.reps().setError(getString(R.string.copy_required));
+                    input.reps().requestFocus();
+                    return null;
+                }
+                exercises.add(new CoachingApi.Exercise(exercise.name(), sets, reps,
+                        exercise.instructions(), exercise.videoPath()));
+            }
+            days.add(new CoachingApi.Day(day.name(), exercises));
+        }
+        return new CoachingApi.Plan(title, days);
+    }
+
+    private record ExerciseFields(EditText sets, EditText reps) {}
 
     private void setLoginStatus(int message) {
         loginStatus.setText(message == 0 ? "" : getString(message));
@@ -342,6 +481,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void returnToLogin() {
+        displayedPlan = null;
+        if (copyEditor != null) {
+            copyEditor.dismiss();
+        }
         video.stopPlayback();
         videoAction.setVisibility(View.GONE);
         videoPanel.setVisibility(View.GONE);
