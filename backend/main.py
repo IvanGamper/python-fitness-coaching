@@ -2,9 +2,8 @@ import hashlib
 import hmac
 import os
 import secrets
-import sqlite3
 import time
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -12,10 +11,11 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import Connection, text
+
+from storage import BACKEND_DIR, database, initialize_schema
 
 
-BACKEND_DIR = Path(__file__).resolve().parent
-DATABASE = Path(os.environ.get("PF_COACH_DB", BACKEND_DIR / "coaching.sqlite3"))
 DEMO_VIDEO = Path(os.environ.get("PF_COACH_VIDEO", BACKEND_DIR / "media" / "demo-exercise.mp4"))
 DEMO_EMAIL = "demo@pythonfitness.test"
 DEMO_PASSWORD = "TrainingDemo2026!"
@@ -138,18 +138,6 @@ OWNER_PLAN = TrainingPlan(
 )
 
 
-@contextmanager
-def database():
-    connection = sqlite3.connect(DATABASE)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    try:
-        with connection:
-            yield connection
-    finally:
-        connection.close()
-
-
 def password_hash(password: str, salt: bytes) -> bytes:
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS)
 
@@ -159,25 +147,26 @@ def token_hash(token: str) -> bytes:
 
 
 def create_account_if_missing(
-    connection: sqlite3.Connection, email: str, password: str, plan: TrainingPlan,
+    connection: Connection, email: str, password: str, plan: TrainingPlan,
 ) -> None:
-    user = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+    user = connection.execute(text("SELECT id FROM users WHERE email = :email"), {"email": email}).first()
     if user is None:
         salt = secrets.token_bytes(16)
         connection.execute(
-            """
-            INSERT INTO users (email, password_salt, password_hash) VALUES (?, ?, ?)
+            text("""
+            INSERT INTO users (email, password_salt, password_hash)
+            VALUES (:email, :salt, :password_hash)
             ON CONFLICT(email) DO NOTHING
-            """,
-            (email, salt, password_hash(password, salt)),
+            """),
+            {"email": email, "salt": salt, "password_hash": password_hash(password, salt)},
         )
     connection.execute(
-        """
+        text("""
         INSERT INTO training_plans (user_id, plan_json)
-        SELECT id, ? FROM users WHERE email = ?
+        SELECT id, :plan FROM users WHERE email = :email
         ON CONFLICT(user_id) DO NOTHING
-        """,
-        (plan.model_dump_json(), email),
+        """),
+        {"plan": plan.model_dump_json(), "email": email},
     )
 
 
@@ -193,27 +182,8 @@ def initialize_database() -> None:
         except ValidationError:
             raise RuntimeError("Die Zugangsdaten des eigenen Kontos sind zu lang.") from None
 
-    DATABASE.parent.mkdir(parents=True, exist_ok=True)
+    initialize_schema()
     with database() as connection:
-        connection.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY,
-                email TEXT NOT NULL UNIQUE,
-                password_salt BLOB NOT NULL,
-                password_hash BLOB NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS training_plans (
-                user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
-                plan_json TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS sessions (
-                token_hash BLOB PRIMARY KEY NOT NULL,
-                user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-                expires_at INTEGER NOT NULL
-            );
-            """
-        )
         create_account_if_missing(connection, DEMO_EMAIL, DEMO_PASSWORD, DEMO_PLAN)
         if owner is not None:
             create_account_if_missing(connection, owner.email, owner.password, OWNER_PLAN)
@@ -241,9 +211,9 @@ def signed_in_user(
 
     with database() as connection:
         session = connection.execute(
-            "SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?",
-            (token_hash(credentials.credentials), int(time.time())),
-        ).fetchone()
+            text("SELECT user_id FROM sessions WHERE token_hash = :token AND expires_at > :now"),
+            {"token": token_hash(credentials.credentials), "now": int(time.time())},
+        ).mappings().first()
     if session is None:
         raise unauthorized("Deine Sitzung ist ungültig oder abgelaufen.")
     return session["user_id"]
@@ -252,8 +222,9 @@ def signed_in_user(
 def read_plan(user_id: int) -> TrainingPlan:
     with database() as connection:
         row = connection.execute(
-            "SELECT plan_json FROM training_plans WHERE user_id = ?", (user_id,),
-        ).fetchone()
+            text("SELECT plan_json FROM training_plans WHERE user_id = :user_id"),
+            {"user_id": user_id},
+        ).mappings().first()
     if row is None:
         raise HTTPException(404, "Dir wurde noch kein Trainingsplan zugewiesen.")
     return TrainingPlan.model_validate_json(row["plan_json"])
@@ -264,8 +235,9 @@ def login(request: LoginRequest, response: Response) -> LoginResponse:
     email = request.email.strip().lower()
     with database() as connection:
         user = connection.execute(
-            "SELECT id, password_salt, password_hash FROM users WHERE email = ?", (email,),
-        ).fetchone()
+            text("SELECT id, password_salt, password_hash FROM users WHERE email = :email"),
+            {"email": email},
+        ).mappings().first()
         if user is None or not hmac.compare_digest(
             password_hash(request.password, user["password_salt"]), user["password_hash"],
         ):
@@ -273,10 +245,10 @@ def login(request: LoginRequest, response: Response) -> LoginResponse:
 
         token = secrets.token_urlsafe(32)
         now = int(time.time())
-        connection.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
+        connection.execute(text("DELETE FROM sessions WHERE expires_at <= :now"), {"now": now})
         connection.execute(
-            "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-            (token_hash(token), user["id"], now + SESSION_TTL_SECONDS),
+            text("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (:token, :user, :expires)"),
+            {"token": token_hash(token), "user": user["id"], "expires": now + SESSION_TTL_SECONDS},
         )
     response.headers["Cache-Control"] = "no-store"
     return LoginResponse(access_token=token)
