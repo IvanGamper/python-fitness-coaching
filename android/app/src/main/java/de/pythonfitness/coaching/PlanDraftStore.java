@@ -3,7 +3,6 @@ package de.pythonfitness.coaching;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -26,20 +25,7 @@ final class PlanDraftStore {
     }
 
     boolean save(String email, CoachingApi.Plan plan) throws JSONException {
-        JSONArray days = new JSONArray();
-        for (CoachingApi.Day day : plan.days()) {
-            JSONArray exercises = new JSONArray();
-            for (CoachingApi.Exercise exercise : day.exercises()) {
-                exercises.put(new JSONObject()
-                        .put("name", exercise.name())
-                        .put("sets", exercise.sets())
-                        .put("reps", exercise.reps())
-                        .put("instructions", exercise.instructions())
-                        .put("video_path", exercise.videoPath()));
-            }
-            days.put(new JSONObject().put("name", day.name()).put("exercises", exercises));
-        }
-        JSONObject draft = new JSONObject().put("name", plan.name()).put("days", days);
+        JSONObject draft = CoachingApi.serializePlan(plan);
         return drafts.edit().putString(key(email), draft.toString()).commit();
     }
 }

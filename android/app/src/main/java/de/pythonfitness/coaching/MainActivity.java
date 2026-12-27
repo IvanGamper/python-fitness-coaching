@@ -182,12 +182,13 @@ public final class MainActivity extends ComponentActivity {
                 setPlanStatus(ready.message());
             }
             if (copyEditor != null) {
-                if (ready.message() == R.string.copy_saved) {
+                if (ready.message() == R.string.copy_saved || ready.message() == R.string.copy_saved_online_only) {
                     copyEditor.dismiss();
                 } else {
                     Button save = copyEditor.getButton(AlertDialog.BUTTON_POSITIVE);
                     save.setEnabled(!ready.saving());
-                    if (ready.message() == R.string.copy_save_failed) {
+                    if (ready.message() == R.string.copy_save_failed || ready.message() == R.string.copy_conflict
+                            || ready.message() == R.string.copy_invalid_plan) {
                         save.setError(getString(ready.message()));
                     }
                 }

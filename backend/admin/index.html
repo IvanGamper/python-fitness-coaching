@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Coaching-Verwaltung · Python Fitness</title>
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+  <script defer src="/admin/assets/admin.js"></script>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <div>
+        <p class="brand">Python Fitness</p>
+        <h1>Coaching-Verwaltung</h1>
+      </div>
+      <button id="logout" type="button" class="secondary" hidden>Abmelden</button>
+    </header>
+
+    <form id="login" class="panel login">
+      <h2>Mit dem Inhaberkonto anmelden</h2>
+      <label>E-Mail <input name="email" type="email" required autocomplete="username"></label>
+      <label>Passwort <input name="password" type="password" required autocomplete="current-password"></label>
+      <button type="submit">Anmelden</button>
+      <p id="login-status" class="status" role="status"></p>
+    </form>
+
+    <div id="workspace" class="workspace" hidden>
+      <aside class="panel" aria-labelledby="customers-heading">
+        <h2 id="customers-heading">Konten</h2>
+        <button id="add-customer" type="button">Kunde anlegen</button>
+        <ul id="customers"></ul>
+      </aside>
+
+      <section class="panel" aria-labelledby="editor-heading">
+        <h2 id="editor-heading" tabindex="-1">Trainingsplan</h2>
+        <p id="empty">Wähle ein Konto oder lege einen Kunden an.</p>
+        <form id="editor" hidden>
+          <fieldset id="editor-fields">
+            <div id="new-account" hidden>
+              <label>E-Mail <input name="email" type="email" maxlength="254" autocomplete="off"></label>
+              <label>Startpasswort <input name="password" type="password" maxlength="256" autocomplete="new-password"></label>
+            </div>
+            <label>Planname <input name="planName" required></label>
+            <div id="days"></div>
+            <div class="actions">
+              <button id="add-day" class="secondary" type="button">Trainingstag hinzufügen</button>
+              <button id="save" type="submit">Plan speichern</button>
+            </div>
+          </fieldset>
+        </form>
+        <p id="editor-status" class="status" role="status"></p>
+      </section>
+    </div>
+  </main>
+
+  <template id="day-template">
+    <article class="day">
+      <div class="day-header">
+        <label>Trainingstag <input data-day-name required></label>
+        <button class="secondary" type="button" data-remove-day>Tag entfernen</button>
+      </div>
+      <div data-exercises></div>
+      <button class="secondary" type="button" data-add-exercise>Übung hinzufügen</button>
+    </article>
+  </template>
+
+  <template id="exercise-template">
+    <div class="exercise">
+      <label>Übung <input data-name required></label>
+      <div class="dose">
+        <label>Sätze <input data-sets type="number" min="1" step="1" required></label>
+        <label>Wiederholungen oder Haltezeit <input data-reps required></label>
+      </div>
+      <label>Hinweise <textarea data-instructions rows="2"></textarea></label>
+      <button class="secondary" type="button" data-remove-exercise>Übung entfernen</button>
+    </div>
+  </template>
+</body>
+</html>

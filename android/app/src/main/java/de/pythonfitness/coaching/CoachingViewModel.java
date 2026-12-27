@@ -23,7 +23,7 @@ public final class CoachingViewModel extends AndroidViewModel {
     record Login(@StringRes int message) implements ScreenState {}
     record Loading() implements ScreenState {}
     record PlanReady(CoachingApi.Plan assigned, CoachingApi.Plan draft, boolean showingCopy,
-                     boolean saving, @StringRes int message) implements ScreenState {
+                     boolean saving, int revision, @StringRes int message) implements ScreenState {
         CoachingApi.Plan plan() {
             return showingCopy ? draft : assigned;
         }
@@ -70,7 +70,19 @@ public final class CoachingViewModel extends AndroidViewModel {
                 } catch (JSONException error) {
                     draftMessage = R.string.copy_load_failed;
                 }
-                PlanReady ready = new PlanReady(plan, draft, draft != null, false, draftMessage);
+                int revision = 0;
+                try {
+                    CoachingApi.SavedCopy remote = api.loadCopy(token);
+                    if (remote != null) {
+                        draft = remote.plan();
+                        revision = remote.revision();
+                        draftMessage = 0;
+                    }
+                } catch (IOException | JSONException error) {
+                    revision = -1;
+                    draftMessage = R.string.copy_load_failed;
+                }
+                PlanReady ready = new PlanReady(plan, draft, draft != null, false, revision, draftMessage);
                 mainThread.post(() -> {
                     if (!cleared) {
                         accountEmail = email;
@@ -103,7 +115,7 @@ public final class CoachingViewModel extends AndroidViewModel {
 
     void showCopy(boolean show) {
         if (screenState.getValue() instanceof PlanReady ready && !ready.saving() && ready.draft() != null) {
-            screenState.setValue(new PlanReady(ready.assigned(), ready.draft(), show, false, 0));
+            screenState.setValue(new PlanReady(ready.assigned(), ready.draft(), show, false, ready.revision(), 0));
         }
     }
 
@@ -113,23 +125,47 @@ public final class CoachingViewModel extends AndroidViewModel {
         }
 
         String account = accountEmail;
-        screenState.setValue(new PlanReady(ready.assigned(), ready.draft(), ready.showingCopy(), true, 0));
+        String token = sessionToken;
+        if (ready.revision() < 0) {
+            screenState.setValue(failedSave(ready, R.string.copy_save_failed));
+            return;
+        }
+        screenState.setValue(new PlanReady(ready.assigned(), ready.draft(), ready.showingCopy(),
+                true, ready.revision(), 0));
         network.execute(() -> {
-            boolean saved;
+            PlanReady result;
             try {
-                saved = drafts.save(account, copy);
-            } catch (JSONException error) {
-                saved = false;
+                CoachingApi.SavedCopy remote = api.saveCopy(token, copy, ready.revision());
+                boolean cached;
+                try {
+                    cached = drafts.save(account, remote.plan());
+                } catch (JSONException error) {
+                    cached = false;
+                }
+                result = new PlanReady(ready.assigned(), remote.plan(), true, false, remote.revision(),
+                        cached ? R.string.copy_saved : R.string.copy_saved_online_only);
+            } catch (CoachingApi.HttpError error) {
+                int message = switch (error.status) {
+                    case 409 -> R.string.copy_conflict;
+                    case 422 -> R.string.copy_invalid_plan;
+                    default -> R.string.copy_save_failed;
+                };
+                result = failedSave(ready, message);
+            } catch (IOException | JSONException error) {
+                result = failedSave(ready, R.string.copy_save_failed);
             }
-            boolean success = saved;
+            PlanReady savedState = result;
             mainThread.post(() -> {
-                if (!cleared && account.equals(accountEmail)) {
-                    screenState.setValue(new PlanReady(ready.assigned(), success ? copy : ready.draft(),
-                            success || ready.showingCopy(), false,
-                            success ? R.string.copy_saved : R.string.copy_save_failed));
+                if (!cleared && token.equals(sessionToken)) {
+                    screenState.setValue(savedState);
                 }
             });
         });
+    }
+
+    private PlanReady failedSave(PlanReady ready, @StringRes int message) {
+        return new PlanReady(ready.assigned(), ready.draft(), ready.showingCopy(), false,
+                ready.revision(), message);
     }
 
     VideoSource videoSource(CoachingApi.Exercise exercise) {

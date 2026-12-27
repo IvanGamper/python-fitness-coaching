@@ -32,6 +32,13 @@ Table(
     Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
     Column("expires_at", BigInteger, nullable=False),
 )
+Table(
+    "training_plan_copies", metadata,
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("plan_json", Text, nullable=False),
+    Column("revision", Integer, nullable=False),
+)
+
 
 
 def postgres_url(value: str) -> URL:

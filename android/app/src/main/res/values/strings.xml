@@ -45,12 +45,15 @@
     <string name="copy_show_assigned">Zugewiesenen Plan anzeigen</string>
     <string name="copy_label">Eigene Kopie</string>
     <string name="copy_save">Speichern</string>
-    <string name="copy_saved">Eigene Kopie gespeichert.</string>
-    <string name="copy_save_failed">Die eigene Kopie konnte nicht gespeichert werden.</string>
-    <string name="copy_load_failed">Die eigene Kopie konnte nicht geöffnet werden.</string>
+    <string name="copy_saved">Eigene Kopie online gespeichert.</string>
+    <string name="copy_save_failed">Die Kopie konnte nicht online gespeichert werden. Prüfe die Verbindung und melde dich bei Bedarf erneut an.</string>
+    <string name="copy_load_failed">Die gespeicherte Kopie konnte nicht geladen werden.</string>
     <string name="copy_plan_name">Planname</string>
     <string name="copy_sets">Sätze</string>
     <string name="copy_reps">Wiederholungen oder Haltezeit</string>
     <string name="copy_required">Bitte einen Wert eingeben.</string>
     <string name="copy_positive_sets">Bitte mindestens einen Satz eingeben.</string>
+    <string name="copy_saved_online_only">Online gespeichert. Die lokale Kopie konnte nicht aktualisiert werden.</string>
+    <string name="copy_conflict">Die Kopie wurde auf einem anderen Gerät geändert. Melde dich erneut an, um die aktuelle Kopie zu laden.</string>
+    <string name="copy_invalid_plan">Die Kopie passt nicht mehr zum zugewiesenen Plan. Lade den aktuellen Plan erneut.</string>
 </resources>
