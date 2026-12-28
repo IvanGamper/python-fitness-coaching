@@ -114,6 +114,8 @@ public final class MainActivity extends ComponentActivity {
         findViewById(R.id.sign_out).setOnClickListener(view -> viewModel.signOut());
         findViewById(R.id.open_technik_check).setOnClickListener(view ->
                 startActivity(new Intent(this, TechnikCheckActivity.class)));
+        findViewById(R.id.open_pump_pause).setOnClickListener(view ->
+                startActivity(new Intent(this, PumpPauseActivity.class)));
         videoAction.setOnClickListener(view -> togglePlayback());
         video.setOnPreparedListener(player -> {
             videoCompleted = false;

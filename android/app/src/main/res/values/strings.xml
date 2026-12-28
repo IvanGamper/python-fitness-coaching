@@ -56,4 +56,16 @@
     <string name="copy_saved_online_only">Online gespeichert. Die lokale Kopie konnte nicht aktualisiert werden.</string>
     <string name="copy_conflict">Die Kopie wurde auf einem anderen Gerät geändert. Melde dich erneut an, um die aktuelle Kopie zu laden.</string>
     <string name="copy_invalid_plan">Die Kopie passt nicht mehr zum zugewiesenen Plan. Lade den aktuellen Plan erneut.</string>
+    <string name="workout_heading">Workout</string>
+    <string name="open_pump_pause">Pump &amp; Pause</string>
+    <string name="pump_pause_back">Zurück</string>
+    <string name="pump_pause_saves">Spielstand</string>
+    <string name="pump_pause_import">Importieren</string>
+    <string name="pump_pause_export">Exportieren</string>
+    <string name="pump_pause_retry">Spiel konnte nicht geladen werden. Erneut versuchen</string>
+    <string name="pump_pause_wait">Warte, bis die laufende Aktion beendet ist.</string>
+    <string name="pump_pause_file_picker_unavailable">Die Dateiauswahl ist nicht verfügbar.</string>
+    <string name="pump_pause_import_failed">Die Sicherung konnte nicht geladen werden. Dein Spielstand bleibt erhalten.</string>
+    <string name="pump_pause_export_failed">Die Sicherung konnte nicht gespeichert werden.</string>
+    <string name="pump_pause_export_done">Sicherung gespeichert.</string>
 </resources>

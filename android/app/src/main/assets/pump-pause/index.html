@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pump &amp; Pause</title>
+    <link rel="stylesheet" href="pump-pause.css">
+    <link rel="preload" href="loft/style.css" as="style">
+    <script defer src="loft/game.js"></script>
+    <script defer src="loft/storage.js"></script>
+    <script defer src="loft/art.js"></script>
+    <script defer src="loft/player.js"></script>
+    <script defer src="loft/ui.js"></script>
+</head>
+<body class="pump-page">
+<main class="pump-main">
+    <div id="pump-free"></div>
+    <template id="pump-template">
+        <link rel="stylesheet" href="loft/style.css">
+        <div class="loft-game">
+            <canvas id="sky" aria-hidden="true"></canvas>
+              <div id="shell">
+                <header>
+                  <h1><canvas data-icon="weight" aria-hidden="true"></canvas>
+                    <span><small>FITNESS-LOFT</small><span class="logo">PUMP <em>&amp;</em> PAUSE</span></span>
+                  </h1>
+                  <nav aria-label="Spielmenü">
+                    <button id="journal" class="key" title="Tagebuch (T)" aria-label="Tagebuch"><canvas data-icon="book"></canvas><span>Tagebuch</span></button>
+                    <button id="sound" class="key" title="Ton einschalten" aria-label="Ton einschalten"><canvas data-icon="mute"></canvas></button>
+                    <button id="settings" class="key" title="Einstellungen" aria-label="Einstellungen"><canvas data-icon="gear"></canvas></button>
+                  </nav>
+                </header>
+                <div class="gameplay">
+                  <section id="loft" class="panel" aria-label="Dein Loft">
+                    <div id="room">
+                      <img class="interior" src="./loft/assets/loft.webp" alt="Links die Küche, in der Mitte das Fitnessstudio, rechts das Bett." draggable="false">
+                      <img class="interior" id="night" src="./loft/assets/nacht.webp" alt="" draggable="false">
+                      <div id="sunset"></div>
+                      <div id="zones">
+                        <button data-group="food" aria-label="Küche – Essen"><span>Essen</span></button>
+                        <button data-group="workout" aria-label="Fitnessstudio – Trainieren"><span>Trainieren</span></button>
+                        <button data-group="sleep" aria-label="Bett – Schlafen"><span>Schlafen</span></button>
+                      </div>
+                      <canvas width="80" height="80" id="player" aria-hidden="true"></canvas>
+                    </div>
+                    <div class="clock"><canvas data-icon="sun" id="phase"></canvas><span id="day">Tag 1</span><b id="time">08:00</b></div>
+                    <div id="notice" role="status" hidden></div>
+                  </section>
+                  <div class="controls">
+                    <section class="panel stats" aria-labelledby="name">
+                      <div class="panel-title">
+                        <h2><canvas id="face"></canvas><span id="name">Ivan</span></h2>
+                        <span class="level"><canvas data-icon="star"></canvas><span id="level">Level 1</span></span>
+                      </div>
+                      <div id="meters"></div>
+                      <dl id="skill-points" aria-label="Trainingsfortschritt"></dl>
+                    </section>
+                    <section class="panel actions" aria-labelledby="actions">
+                      <div class="panel-title">
+                        <h2 id="actions"><canvas data-icon="controller"></canvas>Aktionen</h2>
+                        <button data-group="wait" class="speed"><canvas data-icon="play"></canvas>Zeit vorspulen</button>
+                      </div>
+                      <div class="tiles">
+                        <button data-group="workout" class="tile" title="Trainieren (1)"><canvas data-icon="weight"></canvas>Trainieren</button>
+                        <button data-group="food" class="tile" title="Essen (2)"><canvas data-icon="bowl"></canvas>Essen</button>
+                        <button data-group="sleep" class="tile" title="Schlafen (3)"><canvas data-icon="moon"></canvas>Schlafen</button>
+                      </div>
+                    </section>
+                  </div>
+                </div>
+                <footer>
+                  <span class="save"><canvas data-icon="disk"></canvas><span id="saveLabel">Lokal gespeichert</span></span>
+                  <button id="help"><b>?</b> Spielhilfe</button>
+                </footer>
+              </div>
+              <dialog id="modal" aria-labelledby="modalTitle">
+                <div class="modal-head">
+                  <h2 id="modalTitle"></h2>
+                  <button class="dismiss" aria-label="Schließen" autofocus><canvas data-icon="close"></canvas></button>
+                </div>
+                <div id="content"></div>
+              </dialog>
+        </div>
+    </template>
+    <noscript><p>Aktiviere JavaScript, um Pump &amp; Pause zu spielen.</p></noscript>
+</main>
+</body>
+</html>
